@@ -1,72 +1,77 @@
-# 🧾 Understanding Ethereum Block Rewards (Post-Merge)
+## ✅ What is a **block reward** in Ethereum (PoS)?
 
-Since Ethereum's transition to Proof of Stake (The Merge), block rewards work differently. This document explains how rewards are generated, what they consist of, and how to detect MEV (Maximal Extractable Value) blocks.
+Since **The Merge**, Ethereum validators no longer receive newly minted ETH as block rewards. Instead, they earn:
 
----
+### 1. **Priority Fees (Tips)**  
+Paid by users in their transactions — this is the primary source of proposer income.
 
-## ✅ What Is a Block Reward?
+### 2. **MEV Payments**  
+Optional extra payments received when a validator outsources block building to an MEV-Boost relay or builder.
 
-In Proof-of-Stake Ethereum, validators no longer receive newly minted ETH. Instead, they are rewarded with:
 
-1. **Priority Fees (Tips)** – Paid by users for faster inclusion of their transactions.
-2. **MEV Payments** – Optional extra ETH paid by block builders via MEV-Boost.
+## 🔍 Reward = Tips + Optional MEV
 
----
+| Component     | Description |
+|---------------|-------------|
+| **Tips**      | `EffectiveGasPrice - BaseFee` × `GasUsed` — per transaction |
+| **MEV**       | ETH sent directly to the **fee recipient** by a block builder (optional, varies per block) |
 
-## 🔍 Reward = Tips + (Optional) MEV
 
-### 1. **Tips (Priority Fees)**
+## 🧱 Priority Fee (Tip) Calculation
 
 For each transaction:
+```go
+tip = (tx.EffectiveGasPrice - baseFee) * tx.GasUsed
+```
+Then sum all tips in the block:
 
-The block proposer earns the sum of all tips from included transactions.
+```go
+reward = sum of all tips in the block
+```
+This value is called the execution-layer reward — and it always goes to the block’s coinbase (fee recipient).
 
-### 2. **MEV Payments**
 
-If the validator uses MEV-Boost, a block builder may send an **additional ETH payment** to the proposer (usually embedded in the block).
+## ⚙️ Optional: MEV payment
 
-This payment:
-- Is **not tied to gas**
-- Is **voluntary and variable**
-- Can be significantly higher than tips
+If the validator uses **MEV-Boost**, a third-party builder constructs a block and includes an **extra ETH payment** to the validator in the block's `coinbase`:
 
----
+- This payment is not tied to gas usage
+- The total payment could be far higher than just the sum of tips
+- Sometimes this is the only reason a validator would delegate block building
 
-## 🧱 On-Chain Fields Used
+So the full reward can be:
 
-| Field                     | Purpose                                  |
-|---------------------------|------------------------------------------|
-| `block.BaseFee()`         | Base fee burned per gas unit             |
-| `receipt.EffectiveGasPrice` | Total gas price paid by sender          |
-| `receipt.GasUsed`         | Gas used by the transaction              |
-| `block.Coinbase()`        | Address that receives all fees (proposer)|
-| `block.Extra()`           | Can include builder fingerprints         |
-| `block.Transactions()`    | Used to calculate tips                   |
+```plaintext
+reward = tips + builder_payment
+```
 
----
 
-## 🧠 How to Detect MEV Blocks
 
-| Type      | Fee Recipient (Coinbase)        | Extra MEV | Detection Method                              |
-|-----------|----------------------------------|-----------|-----------------------------------------------|
-| Vanilla   | Validator's own address          | ❌ No     | Coinbase not in known MEV builder list        |
-| MEV Block | Coinbase set by MEV-Boost relay  | ✅ Yes    | Coinbase is a known builder OR `extraData` includes "flashbots" |
+## 📍 Where it shows up on-chain
 
----
+| Field | Meaning |
+|-------|--------|
+| `block.BaseFee()`         | The base fee (burned) |
+| `receipt.EffectiveGasPrice` | Real gas price paid by tx |
+| `receipt.GasUsed`         | Units used by the tx |
+| `block.Coinbase()`        | Address that receives reward (fee recipient) |
+| `block.Extra()`           | Can contain builder fingerprints like "flashbots" |
+| `block.Transactions()`    | List of all txs for calculating tips |
 
-## 🧾 Summary
 
-- **Tips** are always part of the reward, paid per transaction.
-- **MEV payments** are optional bonuses from block builders.
-- All rewards go to the **block proposer** (validator).
-- There is **no ETH issuance** tied to block production post-Merge.
-- You should distinguish MEV vs vanilla blocks when analyzing rewards.
+## ✅ Vanilla vs MEV Block
 
----
+| Type       | Fee Recipient | Extra MEV | Detection Method |
+|------------|---------------|-----------|------------------|
+| Vanilla    | Validator     | ❌ No     | Coinbase not in MEV builder list |
+| MEV        | Builder sends payment to validator | ✅ Yes | Coinbase in known builder list OR extraData includes "flashbots" |
 
-## 🔗 Related Tools
 
-- [MEV-Boost](https://mevboost.org/)
-- [Relay Explorer](https://www.relayexplorer.io/)
-- [Ethereum Consensus Specs](https://github.com/ethereum/consensus-specs)
+## 💡 Summary
+
+- **Tips (priority fees)** are always part of block rewards
+- **MEV rewards** are optional, builder-based, and larger
+- The **validator who proposes the block receives the full reward**
+- There is **no new ETH minted** in Proof-of-Stake blocks
+
 
